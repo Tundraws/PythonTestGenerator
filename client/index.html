@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Генератор тестов</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/main.js" defer></script>
+</head>
+<body>
+    <main>
+        <header class="page-heading">
+            <h1>Генератор тестов</h1>
+            <button id="about-button" class="about-button" type="button" aria-haspopup="dialog">О программе</button>
+        </header>
+
+        <dialog id="about" aria-labelledby="about-title">
+            <div class="dialog-heading">
+                <h2 id="about-title">О программе</h2>
+                <form method="dialog">
+                    <button class="close-button" aria-label="Закрыть" autofocus>×</button>
+                </form>
+            </div>
+            <p>Программа подбирает входные данные для функции на Python. Вы задаёте диапазон целых чисел, а генератор запускает функцию на найденных входах и записывает ответы.</p>
+            <p>При фаззинге входы меняются случайным образом. При символьном исполнении значения подбираются по условиям в коде. Совместный режим начинает с символьного подбора и продолжает фаззингом.</p>
+            <p>В таблице видны входы и ответы функции. Покрытие показывает, какую долю исходов условий удалось проверить.</p>
+        </dialog>
+        <form id="run-form">
+            <fieldset id="run-controls">
+                <div class="field-heading">
+                    <label for="custom-source">Код функции</label>
+                    <span class="hint">
+                        <button class="hint-trigger help" type="button" aria-label="О коде функции" aria-describedby="syntax-hint"><span aria-hidden="true">i</span></button>
+                        <span id="syntax-hint" class="hint-text" role="tooltip">
+                            Функция принимает до трёх целых аргументов. Для условий используется <code>if</code>, для ответа используется <code>return</code>. Доступны сложение и вычитание. Можно использовать умножение.
+                        </span>
+                    </span>
+                </div>
+                <textarea id="custom-source" rows="5" maxlength="2500" spellcheck="false" required>def example(x):
+    if x > 0:
+        return x + 5
+    return x</textarea>
+
+                <fieldset class="range">
+                    <legend>
+                        <span class="field-heading">
+                            Диапазон целых чисел
+                            <span class="hint">
+                                <button class="hint-trigger help" type="button" aria-label="О диапазоне" aria-describedby="range-hint"><span aria-hidden="true">i</span></button>
+                                <span id="range-hint" class="hint-text" role="tooltip">
+                                    Для каждого аргумента генератор выбирает целые числа в заданных границах. Минимум и максимум тоже входят в диапазон.
+                                </span>
+                            </span>
+                        </span>
+                    </legend>
+                    <label>Минимум
+                        <input id="minimum" type="number" step="1" min="-1000000" max="1000000" value="0" required>
+                    </label>
+                    <label>Максимум
+                        <input id="maximum" type="number" step="1" min="-1000000" max="1000000" value="100" required>
+                    </label>
+                </fieldset>
+
+                <fieldset class="mode">
+                    <legend>Режим</legend>
+                    <div class="mode-options">
+                        <label><input type="radio" name="mode" value="fuzz" checked><span>Фаззинг</span></label>
+                        <label><input type="radio" name="mode" value="symbolic"><span>Символьное исполнение</span></label>
+                        <label><input type="radio" name="mode" value="hybrid"><span>Совместный режим</span></label>
+                    </div>
+                </fieldset>
+
+                <div class="run-actions">
+                    <div>
+                        <div class="field-heading">
+                            <label for="seed">Начальное число</label>
+                            <span class="hint">
+                                <button class="hint-trigger help" type="button" aria-label="О начальном числе" aria-describedby="seed-hint"><span aria-hidden="true">i</span></button>
+                                <span id="seed-hint" class="hint-text" role="tooltip">
+                                    С теми же настройками и начальным числом фаззер повторяет порядок входов. Например, смените <code>42</code> на <code>7</code>, чтобы попробовать другие входы. В символьном режиме число не используется.
+                                </span>
+                            </span>
+                        </div>
+                        <input id="seed" type="number" step="1" value="42">
+                    </div>
+                    <button class="primary" type="submit">Запустить</button>
+                </div>
+            </fieldset>
+            <p id="status" role="status"></p>
+        </form>
+
+        <section id="results" aria-labelledby="results-title" hidden>
+            <div class="result-heading">
+                <h2 id="results-title" tabindex="-1">Результаты</h2>
+                <div class="result-actions">
+                    <button id="download-json" type="button">Скачать JSON</button>
+                    <button id="download-pytest" type="button">Скачать pytest</button>
+                </div>
+            </div>
+
+            <div class="result-meta">
+                <dl class="metrics">
+                    <div><dt>Покрытие ветвей</dt><dd id="coverage"></dd></div>
+                    <div><dt>Проверок</dt><dd id="test-count"></dd></div>
+                </dl>
+                <div class="hint">
+                    <button class="hint-trigger" type="button" aria-describedby="run-hint">Сведения о запуске</button>
+                    <div id="run-hint" class="hint-text" role="tooltip">
+                        <p id="solver-summary"></p>
+                        <div id="branch-details">
+                            <h3>Условия из кода</h3>
+                            <p>Генератор берёт их из строк с <code>if</code> и <code>elif</code>. Метка <code>if1</code> относится к первому условию в редакторе, <code>if2</code> к следующему.</p>
+                            <ul id="branches"></ul>
+                        </div>
+                        <div id="path-details">
+                            <h3>Пути символьного исполнения</h3>
+                            <ul id="paths"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <table aria-label="Результаты проверок">
+                <thead><tr>
+                    <th scope="col">Вход</th>
+                    <th scope="col">Получено</th>
+                    <th scope="col">Источник</th>
+                </tr></thead>
+                <tbody id="tests"></tbody>
+            </table>
+
+            <button id="toggle-tests" type="button" aria-expanded="false" aria-controls="tests" hidden>Показать все проверки</button>
+        </section>
+    </main>
+</body>
+</html>

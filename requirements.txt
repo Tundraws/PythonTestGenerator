@@ -1,0 +1,5 @@
+fastapi==0.115.14
+uvicorn==0.35.0
+z3-solver==4.15.4.0
+pytest==9.0.2
+httpx==0.28.1
